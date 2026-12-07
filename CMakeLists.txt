@@ -16,6 +16,7 @@ set(PACKAGES
     2-7-ArchitectureInfo
     3-1-HelloWindow
     3-2-HelloTriangle
+    3-3-VisibleGamut
    )
 
 foreach(pkg ${PACKAGES})
