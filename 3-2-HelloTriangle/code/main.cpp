@@ -16,10 +16,10 @@ constexpr const char* appName = "HelloTriangle";
 
 
 // shader code in SPIR-V binary
-static const uint32_t vsSpirv[] = {
+static const uint32_t vertexShaderSpirv[] = {
 #include "shader.vert.spv"
 };
-static const uint32_t fsSpirv[] = {
+static const uint32_t fragmentShaderSpirv[] = {
 #include "shader.frag.spv"
 };
 
@@ -61,8 +61,8 @@ public:
 	vk::UniqueFence renderingFinishedFence;
 	vk::UniqueCommandPool commandPool;
 	vk::CommandBuffer commandBuffer;
-	vk::UniqueShaderModule vsModule;
-	vk::UniqueShaderModule fsModule;
+	vk::UniqueShaderModule vertexShader;
+	vk::UniqueShaderModule fragmentShader;
 	vk::UniquePipelineLayout pipelineLayout;
 	vk::UniquePipeline pipeline;
 
@@ -386,20 +386,20 @@ void App::init()
 		);
 
 	// create shader modules
-	vsModule =
+	vertexShader =
 		vk::createShaderModuleUnique(
 			vk::ShaderModuleCreateInfo{
 				.flags = vk::ShaderModuleCreateFlags(),
-				.codeSize = sizeof(vsSpirv),
-				.pCode = vsSpirv,
+				.codeSize = sizeof(vertexShaderSpirv),
+				.pCode = vertexShaderSpirv,
 			}
 		);
-	fsModule =
+	fragmentShader =
 		vk::createShaderModuleUnique(
 			vk::ShaderModuleCreateInfo{
 				.flags = vk::ShaderModuleCreateFlags(),
-				.codeSize = sizeof(fsSpirv),
-				.pCode = fsSpirv,
+				.codeSize = sizeof(fragmentShaderSpirv),
+				.pCode = fragmentShaderSpirv,
 			}
 		);
 
@@ -460,7 +460,7 @@ void App::resize(VulkanWindow&, uint32_t& widthToBeSet, uint32_t& heightToBeSet)
 	// clear resources
 	swapchainImageViews.clear();
 	framebuffers.clear();
-	pipeline = nullptr;
+	pipeline.reset();
 
 	// print info
 	cout << "Recreating swapchain (extent: " << newSurfaceExtent.width << "x" << newSurfaceExtent.height
@@ -567,14 +567,14 @@ void App::resize(VulkanWindow&, uint32_t& widthToBeSet, uint32_t& heightToBeSet)
 						vk::PipelineShaderStageCreateInfo{
 							.flags = vk::PipelineShaderStageCreateFlags(),
 							.stage = vk::ShaderStageFlagBits::eVertex,
-							.module = vsModule,
+							.module = vertexShader,
 							.pName = "main",
 							.pSpecializationInfo = nullptr,
 						},
 						vk::PipelineShaderStageCreateInfo{
 							.flags = vk::PipelineShaderStageCreateFlags(),
 							.stage = vk::ShaderStageFlagBits::eFragment,
-							.module = fsModule,
+							.module = fragmentShader,
 							.pName = "main",
 							.pSpecializationInfo = nullptr,
 						},
@@ -721,7 +721,7 @@ void App::frame(VulkanWindow&)
 			// suboptimal -> resize swapchain (rendering will follow after the resize)
 			if(r == vk::Result::eSuboptimalKHR)
 			{
-				// neutralize _imageAvailableSemaphore
+				// neutralize imageAvailableSemaphore
 				vk::queueSubmit(
 					renderingQueue,  // queue
 					vk::SubmitInfo{
@@ -830,8 +830,6 @@ void App::frame(VulkanWindow&)
 		} else if(r == vk::Result::eErrorOutOfDateKHR) {
 			window.scheduleResize();
 			cout << "present error: OutOfDate" << endl;
-		} else if(r == vk::Result::eErrorSurfaceLostKHR) {
-			throw runtime_error(string("Vulkan error: vkQueuePresentKHR() failed with error ") + to_cstr(r) + ".");
 		} else
 			throw runtime_error(string("Vulkan error: vkQueuePresentKHR() failed with error ") + to_cstr(r) + ".");
 	}

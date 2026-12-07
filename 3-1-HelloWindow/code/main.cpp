@@ -544,7 +544,7 @@ void App::frame(VulkanWindow&)
 			// suboptimal -> resize swapchain (rendering will follow after the resize)
 			if(r == vk::Result::eSuboptimalKHR)
 			{
-				// neutralize _imageAvailableSemaphore
+				// neutralize imageAvailableSemaphore
 				vk::queueSubmit(
 					renderingQueue,  // queue
 					vk::SubmitInfo{
@@ -643,8 +643,6 @@ void App::frame(VulkanWindow&)
 		} else if(r == vk::Result::eErrorOutOfDateKHR) {
 			window.scheduleResize();
 			cout << "present error: OutOfDate" << endl;
-		} else if(r == vk::Result::eErrorSurfaceLostKHR) {
-			throw runtime_error(string("Vulkan error: vkQueuePresentKHR() failed with error ") + to_cstr(r) + ".");
 		} else
 			throw runtime_error(string("Vulkan error: vkQueuePresentKHR() failed with error ") + to_cstr(r) + ".");
 	}
