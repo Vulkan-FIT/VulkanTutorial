@@ -13,6 +13,7 @@ set(APP_SHADERS
 	shaders/Axes.vert
 	shaders/ChromacityDiagram-CIE2006.vert
 	shaders/SrgbColorSpace.vert
+	shaders/BlackColor.frag
 	shaders/InterpolatedColor.frag
 	shaders/WhiteColor.frag
 )

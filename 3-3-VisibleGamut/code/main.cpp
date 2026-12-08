@@ -25,6 +25,9 @@ static const uint32_t srgbColorSpaceVertSpirv[] = {
 static const uint32_t axesVertSpirv[] = {
 #include "shaders/Axes.vert.spv"
 };
+static const uint32_t blackColorFragSpirv[] = {
+#include "shaders/BlackColor.frag.spv"
+};
 static const uint32_t interpolatedColorFragSpirv[] = {
 #include "shaders/InterpolatedColor.frag.spv"
 };
@@ -75,6 +78,7 @@ public:
 	vk::UniqueShaderModule axesVertexShader;
 	vk::UniqueShaderModule interpolatedColorFragmentShader;
 	vk::UniqueShaderModule whiteColorFragmentShader;
+	vk::UniqueShaderModule blackColorFragmentShader;
 	vk::UniquePipelineLayout pipelineLayout;
 	vk::UniquePipeline chromacityDiagramCIE2006Pipeline;
 	vk::UniquePipeline srgbColorSpacePipeline;
@@ -440,6 +444,14 @@ void App::init()
 				.pCode = whiteColorFragSpirv,
 			}
 		);
+	blackColorFragmentShader =
+		vk::createShaderModuleUnique(
+			vk::ShaderModuleCreateInfo{
+				.flags = vk::ShaderModuleCreateFlags(),
+				.codeSize = sizeof(blackColorFragSpirv),
+				.pCode = blackColorFragSpirv,
+			}
+		);
 
 	// pipeline layout
 	pipelineLayout =
@@ -648,7 +660,7 @@ void App::resize(VulkanWindow&, uint32_t& widthToBeSet, uint32_t& heightToBeSet)
 				vk::PipelineShaderStageCreateInfo{
 					.flags = vk::PipelineShaderStageCreateFlags(),
 					.stage = vk::ShaderStageFlagBits::eFragment,
-					.module = whiteColorFragmentShader,
+					.module = blackColorFragmentShader,
 					.pName = "main",
 					.pSpecializationInfo = nullptr,
 				},
