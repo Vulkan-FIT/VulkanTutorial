@@ -13,7 +13,7 @@
 
 static const char appName[] = "2-7-ArchtectureInfo-c";
 
-void printCpuInfo();
+unsigned short printCpuInfo();
 void floatComputationC(
 	unsigned globalInvocationIdX, unsigned globalInvocationIdY, unsigned globalInvocationIdZ);
 void doubleComputationC(
@@ -198,16 +198,27 @@ void printResult(const char* text, int supported, struct FloatVector* performanc
 
 int main(int argc, char* argv[])
 {
+	unsigned short x87Supported;
 	assert(sizeof(long) == 4 && "Wrong long type size.");
 
+	// print CPU info
 	printf("\n%s prints the performance of the CPU\n\n", appName);
-	printCpuInfo();
+	x87Supported = printCpuInfo();
+
+	// no FPU -> exit
+	// (we even do not allow to perform timer tests because they require FPU computations;
+	// so, we just exit)
+	if(!x87Supported) {
+		printf("\nNo x87 math coprocessor detected. Exiting...\n");
+		return 1;
+	}
 
 	// init Intel 8253 Programmable Interval Timer (PIT)
 	// (channel 0 controlling interrupt 8 needs to be switched
 	// to mode 2 (Rate Generator) while default mode is 3 (Square Wave Generator))
 	initPIT0Timer();
 
+	// measure timer properties
 	if(argc > 1 && strcmp(argv[1], "-t") == 0)
 	{
 		// variables
@@ -330,6 +341,7 @@ int main(int argc, char* argv[])
 	else
 		printf("\nSkipping time precision measurements. Use -t to include them.\n");
 
+	// run tests
 	printf("\nRunning tests...\n");
 	{
 		enum { arraySize = 10 };
@@ -337,6 +349,7 @@ int main(int argc, char* argv[])
 		unsigned numWorkgroups[arraySize] = { 1,1,1,1,1,1,1,1,1,1 };
 		struct FloatVector performanceList[arraySize];
 		__int64 startTick = readPIT0Ticks();
+
 		for(i=0; i<arraySize; i++)
 			vector_init(&performanceList[i]);
 		do {

@@ -9,7 +9,24 @@
 #include <stdio.h>
 
 
-void printCpuInfo()
+static unsigned short printX87Presence()
+{
+	unsigned short statusWord = 0xffff;
+	unsigned short controlWord = 0xffff;
+	unsigned short hasX87;
+	__asm {
+		fninit
+		fnstsw statusWord
+		fnstcw controlWord
+	};
+	hasX87 = ((statusWord & 0xff) == 0) && ((controlWord & 0x103f) == 0x3f);  // open-bus floating zero might cause statusWord to be zero
+		// even on absence of x87; so, we test for initial control word value as well
+	printf("   x87 FPU:  %s\n", (hasX87) ? "yes" : "no");
+	return hasX87;
+}
+
+
+unsigned short printCpuInfo()
 {
 	// variables
 #if defined(__DOS__)
@@ -80,8 +97,11 @@ void printCpuInfo()
 			shr   al,cl
 			mov   result,ax
 		};
-		if(result != 0)
+		if(result != 0) {
 			printf("   80186/80188 cpu detected\n");
+			result = printX87Presence();
+			return result;
+		}
 		else {
 
 			// detect NEC V20/V30
@@ -101,6 +121,10 @@ void printCpuInfo()
 			else
 				// only remaining cpu is 8086/8088
 				printf("   8086/8088 cpu detected\n");
+
+			// detect x87 FPU
+			result = printX87Presence();
+			return result;
 		}
 	}
 	else {
@@ -117,14 +141,19 @@ void printCpuInfo()
 			popf
 			mov   result,ax
 		};
-		if((result & 0x7000) == 0)
+		if((result & 0x7000) == 0) {
 			printf("   80286 cpu detected\n");
+			result = printX87Presence();
+			return result;
+		}
 		else {
 
 #  if defined(__I86__)  // __I86__ is defined on Watcom for 16-bit applications
 			// 16-bit application
 			printf("   80386 or newer cpu detected\n");
+			result = printX87Presence();
 			printf("   (use 32-bit version of this application for more cpu info)\n");
+			return result;
 #  else
 			// 32-bit application can use 32-bit instructions
 			// to detect 386 processor
@@ -132,7 +161,7 @@ void printCpuInfo()
 				pushfd
 				pop   eax
 				mov   ecx,eax
-				xor   eax,40000h  // flip AC bit
+				xor   eax,40000h  // flip AC flag (bit 18)
 				push  eax
 				popfd
 				pushfd
@@ -143,8 +172,11 @@ void printCpuInfo()
 				popfd
 				mov   result,ax
 			};
-			if((result & 0x4) == 0)
+			if((result & 0x4) == 0) {
 				printf("   80386 cpu detected\n");
+				result = printX87Presence();
+				return result;
+			}
 			else {
 
 				// detect cpuid support on 486 or newer processor
@@ -152,7 +184,7 @@ void printCpuInfo()
 					pushfd
 					pop   eax
 					mov   ecx,eax
-					xor   eax,200000h  // flip ID bit
+					xor   eax,200000h  // flip ID flag (bit 21)
 					push  eax
 					popfd
 					pushfd
@@ -163,8 +195,11 @@ void printCpuInfo()
 					popfd
 					mov   result,ax
 				};
-				if((result & 0x20) == 0)
+				if((result & 0x20) == 0) {
 					printf("   80486 cpu without cpuid instruction detected\n");
+					result = printX87Presence();
+					return result;
+				}
 				else {
 
 					// variables used by cpuid routines
@@ -413,7 +448,7 @@ void printCpuInfo()
 					if(hasExtendedFeatures0)
 						printf("   AVX2:     %s\n", (extendedFeatureFlags0EBX & 0x00000020) ? "yes" : "no");
 					else
-						printf("   AVX2:     n/a\n");
+						printf("   AVX2:     %s\n", (cpuSignature == 0) ? "n/a" : "no");
 				#else
 					// print extended features 0
 					if(hasExtendedFeatures0) {
@@ -449,6 +484,9 @@ void printCpuInfo()
 					else
 						printf("   AVX10 version:  n/a\n");
 				#endif
+
+					// return true if x87 FPU is supported
+					return featureFlagsEDX & 0x00000001;
 				}
 			}
 #  endif
@@ -456,6 +494,7 @@ void printCpuInfo()
 	}
 # else
 	printf("   Unknown\n");
+	return 0;  // let's return false for x87 FPU presence on unknown platform
 # endif
 #endif
 }

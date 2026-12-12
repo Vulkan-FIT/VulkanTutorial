@@ -35,6 +35,7 @@ void floatComputationC(
 	float y = (float)(globalInvocationIdY & 0x3fff) * 0.00001;
 	float z = (float)(globalInvocationIdZ & 0x3fff) * 0.00001;
 
+	// do the computation using 500 multiplications and 500 additions
 	F_MULADD_C_100;
 	F_MULADD_C_100;
 	F_MULADD_C_100;
@@ -87,6 +88,7 @@ void doubleComputationC(
 	double y = (double)(globalInvocationIdY & 0x3fff) * 0.00001;
 	double z = (double)(globalInvocationIdZ & 0x3fff) * 0.00001;
 
+	// do the computation using 500 multiplications and 500 additions
 	D_MULADD_C_100;
 	D_MULADD_C_100;
 	D_MULADD_C_100;
@@ -189,6 +191,13 @@ void straightComputation1kOpX87(
 		fmul  st(2),st
 		fmulp st(1),st
 
+		// do the computation
+		//
+		// x87-asm-1k-op.h is making 500 multiplications and 500 additions
+		//
+		// each mul instruction (fmul st,st(1)) and each add instruction (fadd st,st(2))
+		// takes 2 bytes, so it is 2*500 + 2*500 = 2'000 bytes which should fit,
+		// for instance, into L1 cache of 486 processor (8-16KiB)
 		#include "x87-asm-1k-op.h"
 
 		// store the result and clean up registers
@@ -232,14 +241,22 @@ void straightComputation20kOpX87(
 		fmul  st(2),st
 		fmulp st(1),st
 
+		// do the computation
+		//
+		// following code is split into separate assember blocks and separate includes
+		// because of internal limits of Open Watcom 1.9 compiler;
+		// moreover, it was necessary to use -zm (put functions in separate segments)
+		// to overcome additional limits when targeting 16-bit applications
+		//
+		// each x87-asm-1k-op.h is using 500 multiplications and 500 additions
+		// and there are 20 such includes; in total 10'000 multiplications and 10'000 additions
+		//
+		// each mul instruction (fmul st,st(1)) and each add instruction (fadd st,st(2))
+		// takes 2 bytes, so it is 2*10'000 + 2*10'000 = 40'000 bytes which might not fit,
+		// for instance, into L1 cache of 486 processor (8-16KiB)
 		#include "x87-asm-1k-op.h"
 
 	};
-
-	// following includes are split into separate assember blocks
-	// because of internal limits of Open Watcom 1.9 compiler;
-	// moreover, it was necessary to use -zm (put functions in separate segments)
-	// to overcome additional limits when targeting 16-bit applications
 	__asm {
 		#include "x87-asm-1k-op.h"
 	};
