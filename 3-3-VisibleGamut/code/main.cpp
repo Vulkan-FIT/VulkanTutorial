@@ -285,10 +285,12 @@ void App::init()
 	presentationQueue = vk::getDeviceQueue(presentationQueueFamily, 0);
 
 	// print surface formats
-	cout << "Surface formats:" << endl;
+	cout << "Surface formats (color space + swapchain format):" << endl;
 	vk::vector<vk::SurfaceFormatKHR> availableSurfaceFormats = vk::getPhysicalDeviceSurfaceFormatsKHR(surface);
+	stable_sort(availableSurfaceFormats.begin(), availableSurfaceFormats.end(),
+		[](const vk::SurfaceFormatKHR v1, const vk::SurfaceFormatKHR v2) { return v1.colorSpace<v2.colorSpace; });
 	for(vk::SurfaceFormatKHR sf : availableSurfaceFormats)
-		cout << "   " << vk::to_cstr(sf.format) << ", color space: " << vk::to_cstr(sf.colorSpace) << endl;
+		cout << "   " << vk::to_cstr(sf.colorSpace) << ", " << vk::to_cstr(sf.format) << endl;
 
 	// choose surface format
 	constexpr const array allowedSurfaceFormats{
@@ -314,8 +316,8 @@ void App::init()
 		surfaceFormat = availableSurfaceFormats[0];
 	surfaceFormatFound:;
 	}
-	cout << "Using format:\n"
-	     << "   " << to_cstr(surfaceFormat.format) << ", color space: " << to_cstr(surfaceFormat.colorSpace) << endl;
+	cout << "Using surface format:\n"
+	     << "   color space: " << to_cstr(surfaceFormat.colorSpace) << ", swapchain format: " << to_cstr(surfaceFormat.format) << endl;
 
 	// render pass
 	renderPass =

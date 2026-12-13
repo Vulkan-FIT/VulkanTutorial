@@ -245,35 +245,39 @@ constexpr uint32_t apiVersionMajor(uint32_t version) { return (version >> 22) & 
 constexpr uint32_t apiVersionMinor(uint32_t version) { return (version >> 12) & 0x3ff; }
 constexpr uint32_t apiVersionPatch(uint32_t version) { return version & 0xfff; }
 
-      template<typename Type>
+template<typename Type>
 class iterator {
 public:
+    using value_type = Type;
     using pointer = Type*;
     using reference = Type&;
+    using difference_type = std::ptrdiff_t;
 protected:
     pointer _p;
 public:
     iterator() : _p(nullptr) {}
     iterator(pointer p) : _p(p) {}
     iterator(reference r) : _p(&r) {}
-    pointer operator->() const { return _p; }
-    reference operator*() { return *_p; }
-    reference operator[](std::ptrdiff_t index) const { return *(_p + index); }
-    iterator& operator++() { _p++; return *this; }
-    iterator& operator--() { _p--; return *this; }
-    iterator  operator++(int) { iterator it(*this); _p++; return it; }
-    iterator  operator--(int) { iterator it(*this); _p--; return it; }
-    iterator& operator+=(std::ptrdiff_t n) { _p += n; return *this; }
-    iterator& operator-=(std::ptrdiff_t n) { _p -= n; return *this; }
-    iterator operator+(std::ptrdiff_t n) const { return iterator(_p + n); }
-    iterator operator-(std::ptrdiff_t n) const { return iterator(_p - n); }
-    std::ptrdiff_t operator-(iterator rhs) const { return _p - rhs._p; }
-    bool operator<(const iterator rhs) const { return _p < rhs._p; }
-    bool operator>(const iterator rhs) const { return _p > rhs._p; }
-    bool operator<=(const iterator rhs) const { return _p <= rhs._p; }
-    bool operator>=(const iterator rhs) const { return _p >= rhs._p; }
-    bool operator==(const iterator rhs) const { return _p == rhs._p; }
-    bool operator!=(const iterator rhs) const { return _p != rhs._p; }
+    pointer operator->() const noexcept { return _p; }
+    reference operator*() const noexcept { return *_p; }
+    reference operator[](difference_type index) const { return *(_p + index); }
+    iterator& operator++() noexcept { _p++; return *this; }
+    iterator& operator--() noexcept { _p--; return *this; }
+    iterator  operator++(int) noexcept { iterator it(*this); _p++; return it; }
+    iterator  operator--(int) noexcept { iterator it(*this); _p--; return it; }
+    iterator& operator+=(difference_type n) noexcept { _p += n; return *this; }
+    iterator& operator-=(difference_type n) noexcept { _p -= n; return *this; }
+    iterator operator+(difference_type n) const noexcept { return _p + n; }
+    iterator operator-(difference_type n) const noexcept { return _p - n; }
+    friend iterator operator+(difference_type n, iterator it) noexcept { return _p + n; }
+    friend iterator operator-(difference_type n, iterator it) noexcept { return _p - n; }
+    std::ptrdiff_t operator-(iterator rhs) const noexcept { return _p - rhs._p; }
+    bool operator<(const iterator rhs) const noexcept { return _p < rhs._p; }
+    bool operator>(const iterator rhs) const noexcept { return _p > rhs._p; }
+    bool operator<=(const iterator rhs) const noexcept { return _p <= rhs._p; }
+    bool operator>=(const iterator rhs) const noexcept { return _p >= rhs._p; }
+    bool operator==(const iterator rhs) const noexcept { return _p == rhs._p; }
+    bool operator!=(const iterator rhs) const noexcept { return _p != rhs._p; }
 };
 
 // vector class
@@ -19336,7 +19340,7 @@ namespace detail {
 
         // resize container if resizable
         // (e.g. if size() is not constexpr)
-        if constexpr (requires { typename std::bool_constant<(Container{}.size(), true)>; })
+        if constexpr (requires { typename detail::bool_constant<(Container{}.size(), true)>; })
             pipelines.resize(createInfos.size());
 
         // create pipelines
