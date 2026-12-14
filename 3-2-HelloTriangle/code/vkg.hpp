@@ -33,7 +33,7 @@ class Handle {
         Handle(const Handle& h) noexcept : _handle(h._handle) {}
         Handle(const UniqueHandle<Handle<T>>& u) noexcept : _handle(u.get().handle()) {}
         Handle& operator=(const Handle rhs) noexcept { _handle = rhs._handle; return *this; }
-        Handle& operator=(const UniqueHandle<T>& rhs) noexcept { _handle = rhs._handle; return *this; }
+        Handle& operator=(const UniqueHandle<Handle>& rhs) noexcept { _handle = rhs._handle; return *this; }
         T handle() const noexcept { return _handle; }
         T* handlePtr() noexcept { return &_handle; }
         const T* handlePtr() const noexcept { return &_handle; }
@@ -100,28 +100,31 @@ using ExternalComputeQueueNV = Handle<struct VkExternalComputeQueueNV_T*>;
 using IndirectExecutionSetEXT = Handle<struct VkIndirectExecutionSetEXT_T*>;
 using IndirectCommandsLayoutEXT = Handle<struct VkIndirectCommandsLayoutEXT_T*>;
 
-template<typename Type>
+template<typename T>
 class UniqueHandle {
 protected:
-    Type _value;
+    T _value;
 public:
+    using HandleType = T::HandleType;
+    using Type = T;
+
     UniqueHandle() : _value(nullptr) {}
-    explicit UniqueHandle(Type value) noexcept : _value(value) {}
+    explicit UniqueHandle(T value) noexcept : _value(value) {}
     UniqueHandle(const UniqueHandle&) = delete;
     UniqueHandle(UniqueHandle&& other) noexcept : _value(other._value) { other._value = nullptr; }
     inline ~UniqueHandle() { if(_value) destroy(_value); }
     UniqueHandle& operator=(const UniqueHandle&) = delete;
     UniqueHandle& operator=(UniqueHandle&& other) noexcept { reset(other._value); other._value = nullptr; return *this; }
     UniqueHandle& operator=(std::nullptr_t) noexcept { reset(); return *this; }
-    Type get() const noexcept { return _value; }
-    Type& getRef() noexcept { return _value; }
-    Type* getPtr() noexcept { return &_value; }
-    const Type& getRef() const noexcept { return _value; }
-    const Type* getPtr() const noexcept { return &_value; }
-    void reset(Type value = nullptr) noexcept { if (value == _value) return; if(_value) destroy(_value); _value = value; }
-    Type release() noexcept { Type r = _value; _value = nullptr; return r; }
-    void swap(UniqueHandle& other) { Type tmp = _value; _value = other._value; other._value = tmp; }
-    explicit operator Type() const noexcept { return _value; }
+    T get() const noexcept { return _value; }
+    T& getRef() noexcept { return _value; }
+    T* getPtr() noexcept { return &_value; }
+    const T& getRef() const noexcept { return _value; }
+    const T* getPtr() const noexcept { return &_value; }
+    void reset(T value = nullptr) noexcept { if (value == _value) return; if(_value) destroy(_value); _value = value; }
+    T release() noexcept { T r = _value; _value = nullptr; return r; }
+    void swap(UniqueHandle& other) { T tmp = _value; _value = other._value; other._value = tmp; }
+    explicit operator T() const noexcept { return _value; }
     explicit operator bool() const noexcept { return _value != nullptr; }
 };
 
@@ -242,35 +245,39 @@ constexpr uint32_t apiVersionMajor(uint32_t version) { return (version >> 22) & 
 constexpr uint32_t apiVersionMinor(uint32_t version) { return (version >> 12) & 0x3ff; }
 constexpr uint32_t apiVersionPatch(uint32_t version) { return version & 0xfff; }
 
-      template<typename Type>
+template<typename Type>
 class iterator {
 public:
+    using value_type = Type;
     using pointer = Type*;
     using reference = Type&;
+    using difference_type = std::ptrdiff_t;
 protected:
     pointer _p;
 public:
     iterator() : _p(nullptr) {}
     iterator(pointer p) : _p(p) {}
     iterator(reference r) : _p(&r) {}
-    pointer operator->() const { return _p; }
-    reference operator*() { return *_p; }
-    reference operator[](std::ptrdiff_t index) const { return *(_p + index); }
-    iterator& operator++() { _p++; return *this; }
-    iterator& operator--() { _p--; return *this; }
-    iterator  operator++(int) { iterator it(*this); _p++; return it; }
-    iterator  operator--(int) { iterator it(*this); _p--; return it; }
-    iterator& operator+=(std::ptrdiff_t n) { _p += n; return *this; }
-    iterator& operator-=(std::ptrdiff_t n) { _p -= n; return *this; }
-    iterator operator+(std::ptrdiff_t n) const { return iterator(_p + n); }
-    iterator operator-(std::ptrdiff_t n) const { return iterator(_p - n); }
-    std::ptrdiff_t operator-(iterator rhs) const { return _p - rhs._p; }
-    bool operator<(const iterator rhs) const { return _p < rhs._p; }
-    bool operator>(const iterator rhs) const { return _p > rhs._p; }
-    bool operator<=(const iterator rhs) const { return _p <= rhs._p; }
-    bool operator>=(const iterator rhs) const { return _p >= rhs._p; }
-    bool operator==(const iterator rhs) const { return _p == rhs._p; }
-    bool operator!=(const iterator rhs) const { return _p != rhs._p; }
+    pointer operator->() const noexcept { return _p; }
+    reference operator*() const noexcept { return *_p; }
+    reference operator[](difference_type index) const { return *(_p + index); }
+    iterator& operator++() noexcept { _p++; return *this; }
+    iterator& operator--() noexcept { _p--; return *this; }
+    iterator  operator++(int) noexcept { iterator it(*this); _p++; return it; }
+    iterator  operator--(int) noexcept { iterator it(*this); _p--; return it; }
+    iterator& operator+=(difference_type n) noexcept { _p += n; return *this; }
+    iterator& operator-=(difference_type n) noexcept { _p -= n; return *this; }
+    iterator operator+(difference_type n) const noexcept { return _p + n; }
+    iterator operator-(difference_type n) const noexcept { return _p - n; }
+    friend iterator operator+(difference_type n, iterator it) noexcept { return _p + n; }
+    friend iterator operator-(difference_type n, iterator it) noexcept { return _p - n; }
+    std::ptrdiff_t operator-(iterator rhs) const noexcept { return _p - rhs._p; }
+    bool operator<(const iterator rhs) const noexcept { return _p < rhs._p; }
+    bool operator>(const iterator rhs) const noexcept { return _p > rhs._p; }
+    bool operator<=(const iterator rhs) const noexcept { return _p <= rhs._p; }
+    bool operator>=(const iterator rhs) const noexcept { return _p >= rhs._p; }
+    bool operator==(const iterator rhs) const noexcept { return _p == rhs._p; }
+    bool operator!=(const iterator rhs) const noexcept { return _p != rhs._p; }
 };
 
 // vector class
@@ -19277,12 +19284,121 @@ inline void getPipelineCacheData(PipelineCache pipelineCache, size_t* pDataSize,
 inline void mergePipelineCaches_throw(PipelineCache dstCache, const span<PipelineCache> srcCaches) { Result r = funcs.vkMergePipelineCaches(detail::_device.handle(), dstCache.handle(), srcCaches.size(), srcCaches.data()); checkForSuccessValue(r, "vkMergePipelineCaches"); }
 inline Result mergePipelineCaches_noThrow(PipelineCache dstCache, const span<PipelineCache> srcCaches) noexcept { return funcs.vkMergePipelineCaches(detail::_device.handle(), dstCache.handle(), srcCaches.size(), srcCaches.data()); }
 inline void mergePipelineCaches(PipelineCache dstCache, const span<PipelineCache> srcCaches) { mergePipelineCaches_throw(dstCache, srcCaches); }
+
+namespace detail {
+
+    // replacement for std::is_same_v and type_traits include
+    template<typename T, typename U>
+    inline constexpr bool is_same_v = false;
+
+    template<typename T>
+    inline constexpr bool is_same_v<T, T> = true;
+
+    // replacement for std::bool_constant and type_traits include
+    template<bool B>
+    struct bool_constant {
+        static constexpr bool value = B;
+        using value_type = bool;
+        using type = bool_constant<B>;
+        constexpr operator value_type() const noexcept  { return value; }
+        constexpr value_type operator()() const noexcept  { return value; }
+    };
+
+    template<typename Container>
+        requires requires(Container& c) {
+            static_cast<Container::pointer>(c.data());
+        }
+    inline Container createGraphicsPipelines_throw(PipelineCache pipelineCache, const span<GraphicsPipelineCreateInfo> createInfos)
+    {
+        // resize container if resizable
+        // (e.g. if size() is not constexpr)
+        Container c;
+        if constexpr (requires { typename detail::bool_constant<(Container{}.size(), true)>; })
+            c.resize(createInfos.size());
+
+        // create pipelines
+        Result r = funcs.vkCreateGraphicsPipelines(detail::_device.handle(), pipelineCache.handle(), createInfos.size(), createInfos.data(), detail::_allocator, reinterpret_cast<Container::value_type::HandleType*>(c.data()));
+        if (r != Result::eSuccess) {
+            if constexpr (!detail::is_same_v<typename Container::value_type, UniquePipeline>)
+                for (size_t i = 0; i < createInfos.size(); i++)
+                    funcs.vkDestroyPipeline(detail::_device.handle(), c[i].handle(), detail::_allocator);
+            throwResultException(r, "vkCreateGraphicsPipelines");
+        }
+        return c;
+    }
+
+    template<typename Container>
+        requires requires(Container& c) {
+            static_cast<Container::pointer>(c.data());
+        }
+    inline vk::Result createGraphicsPipelines_nothrow(PipelineCache pipelineCache, const span<GraphicsPipelineCreateInfo> createInfos, Container& pipelines) noexcept
+    {
+        // destroy unique pipelines
+        if constexpr (detail::is_same_v<typename Container::value_type, UniquePipeline>)
+            for (size_t i = 0; i < pipelines.size(); i++)
+                pipelines[i].reset();
+
+        // resize container if resizable
+        // (e.g. if size() is not constexpr)
+        if constexpr (requires { typename detail::bool_constant<(Container{}.size(), true)>; })
+            pipelines.resize(createInfos.size());
+
+        // create pipelines
+        return funcs.vkCreateGraphicsPipelines(detail::_device.handle(), pipelineCache.handle(), createInfos.size(), createInfos.data(), detail::_allocator, reinterpret_cast<Container::value_type::HandleType*>(pipelines.data()));
+    }
+
+}
+
+template<typename Container> requires requires(Container& c) { static_cast<Container::pointer>(c.data()); }
+inline Container createGraphicsPipelines_throw(PipelineCache pipelineCache, const span<GraphicsPipelineCreateInfo> createInfos)
+{
+    if constexpr (!detail::is_same_v<typename Container::value_type, Pipeline>)  // container value type must be vk::Pipeline
+        static_assert(false, "Container value type must be vk::Pipeline.");
+    return detail::createGraphicsPipelines_throw<Container>(pipelineCache, createInfos);
+}
+template<typename Container> requires requires(Container& c) { static_cast<Container::pointer>(c.data()); }
+inline Container createGraphicsPipelinesUnique_throw(PipelineCache pipelineCache, const span<GraphicsPipelineCreateInfo> createInfos)
+{
+     if constexpr (!detail::is_same_v<typename Container::value_type, UniquePipeline>)  // container value type must be vk::UniquePipeline
+         static_assert(false, "Container value type must be vk::UniquePipeline.");
+    return detail::createGraphicsPipelines_throw<Container>(pipelineCache, createInfos);
+}
+template<typename Container> requires requires(Container& c) { static_cast<Container::pointer>(c.data()); }
+inline Container createGraphicsPipelines(PipelineCache pipelineCache, const span<GraphicsPipelineCreateInfo> createInfos)
+{
+    if constexpr (!detail::is_same_v<typename Container::value_type, Pipeline>)  // container value type must be vk::Pipeline
+        static_assert(false, "Container value type must be vk::Pipeline.");
+    return detail::createGraphicsPipelines_throw<Container>(pipelineCache, createInfos);
+}
+template<typename Container> requires requires(Container& c) { static_cast<Container::pointer>(c.data()); }
+inline Container createGraphicsPipelinesUnique(PipelineCache pipelineCache, const span<GraphicsPipelineCreateInfo> createInfos)
+{
+     if constexpr (!detail::is_same_v<typename Container::value_type, UniquePipeline>)  // container value type must be vk::UniquePipeline
+         static_assert(false, "Container value type must be vk::UniquePipeline.");
+    return detail::createGraphicsPipelines_throw<Container>(pipelineCache, createInfos);
+}
+template<typename Container> requires requires(Container& c) { static_cast<Container::pointer>(c.data()); }
+inline vk::Result createGraphicsPipelines_nothrow(PipelineCache pipelineCache, const span<GraphicsPipelineCreateInfo> createInfos, Container& pipelines) noexcept
+{
+    if constexpr (!detail::is_same_v<typename Container::value_type, Pipeline>)  // container value type must be vk::Pipeline
+        static_assert(false, "Container value type must be vk::Pipeline.");
+    return detail::createGraphicsPipelines_nothrow<Container>(pipelineCache, createInfos, pipelines);
+}
+template<typename Container> requires requires(Container& c) { static_cast<Container::pointer>(c.data()); }
+inline vk::Result createGraphicsPipelinesUnique_nothrow(PipelineCache pipelineCache, const span<GraphicsPipelineCreateInfo> createInfos, Container& pipelines) noexcept
+{
+    if constexpr (!detail::is_same_v<typename Container::value_type, UniquePipeline>)  // container value type must be vk::UniquePipeline
+        static_assert(false, "Container value type must be vk::UniquePipeline.");
+    return detail::createGraphicsPipelines_nothrow<Container>(pipelineCache, createInfos, pipelines);
+}
+
 inline vector<Pipeline> createGraphicsPipelines_throw(PipelineCache pipelineCache, const span<GraphicsPipelineCreateInfo> createInfos) { vector<Pipeline> pPipelines; if (!pPipelines.alloc_noThrow(createInfos.size())) throw OutOfHostMemoryError("createGraphicsPipelines_throw(): Out of host memory."); Result r = funcs.vkCreateGraphicsPipelines(detail::_device.handle(), pipelineCache.handle(), createInfos.size(), createInfos.data(), detail::_allocator, reinterpret_cast<Pipeline::HandleType*>(pPipelines.data())); if (r != Result::eSuccess) { for (size_t i = 0; i < createInfos.size(); i++) funcs.vkDestroyPipeline(detail::_device.handle(), pPipelines[i].handle(), detail::_allocator); throwResultException(r, "vkCreateGraphicsPipelines"); } return pPipelines; }
 inline Result createGraphicsPipelines_noThrow(PipelineCache pipelineCache, const span<GraphicsPipelineCreateInfo> createInfos, vector<Pipeline>& pPipelines) noexcept { if (!pPipelines.alloc_noThrow(createInfos.size())) return Result::eErrorOutOfHostMemory; return funcs.vkCreateGraphicsPipelines(detail::_device.handle(), pipelineCache.handle(), createInfos.size(), createInfos.data(), detail::_allocator, reinterpret_cast<Pipeline::HandleType*>(pPipelines.data())); }
 inline vector<Pipeline> createGraphicsPipelines(PipelineCache pipelineCache, const span<GraphicsPipelineCreateInfo> createInfos) { return createGraphicsPipelines_throw(pipelineCache, createInfos); }
 inline vector<UniquePipeline> createGraphicsPipelinesUnique_throw(PipelineCache pipelineCache, const span<GraphicsPipelineCreateInfo> createInfos) { vector<UniquePipeline> pPipelines; if (!pPipelines.alloc_noThrow(createInfos.size())) throw OutOfHostMemoryError("createGraphicsPipelinesUnique_throw(): Out of host memory."); Result r = funcs.vkCreateGraphicsPipelines(detail::_device.handle(), pipelineCache.handle(), createInfos.size(), createInfos.data(), detail::_allocator, reinterpret_cast<Pipeline::HandleType*>(pPipelines.data())); if (r != Result::eSuccess) throwResultException(r, "vkCreateGraphicsPipelines"); return pPipelines; }
 inline Result createGraphicsPipelinesUnique_noThrow(PipelineCache pipelineCache, const span<GraphicsPipelineCreateInfo> createInfos, vector<UniquePipeline>& pPipelines) noexcept { for (uint32_t i = 0; i < pPipelines.size(); i++) pPipelines[i].reset(); if (!pPipelines.alloc_noThrow(createInfos.size())) return Result::eErrorOutOfHostMemory; return funcs.vkCreateGraphicsPipelines(detail::_device.handle(), pipelineCache.handle(), createInfos.size(), createInfos.data(), detail::_allocator, reinterpret_cast<Pipeline::HandleType*>(pPipelines.data())); }
 inline vector<UniquePipeline> createGraphicsPipelinesUnique(PipelineCache pipelineCache, const span<GraphicsPipelineCreateInfo> createInfos) { return createGraphicsPipelinesUnique_throw(pipelineCache, createInfos); }
+
 inline Pipeline createGraphicsPipeline_throw(PipelineCache pipelineCache, const GraphicsPipelineCreateInfo& createInfo) { Pipeline::HandleType h; Result r = funcs.vkCreateGraphicsPipelines(detail::_device.handle(), pipelineCache.handle(), 1, &createInfo, detail::_allocator, &h); detail::processResult(r, h, "vkCreateGraphicsPipelines"); return h; }
 inline Result createGraphicsPipeline_noThrow(PipelineCache pipelineCache, const GraphicsPipelineCreateInfo& createInfo, Pipeline& pipeline) noexcept { return funcs.vkCreateGraphicsPipelines(detail::_device.handle(), pipelineCache.handle(), 1, &createInfo, detail::_allocator, reinterpret_cast<Pipeline::HandleType*>(&pipeline)); }
 inline Pipeline createGraphicsPipeline(PipelineCache pipelineCache, const GraphicsPipelineCreateInfo& createInfo) { return createGraphicsPipeline_throw(pipelineCache, createInfo); }

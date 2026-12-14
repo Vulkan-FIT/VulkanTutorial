@@ -59,6 +59,7 @@ public:
 /// Construct application object
 App::App(int argc, char** argv)
 {
+	cout << appName << " opens Vulkan window and renders background color\n" << endl;
 }
 
 
@@ -180,13 +181,14 @@ void App::init()
 		cout << "   " << i+1 << ": " << get<3>(t).deviceName
 		     << "\n         type:  " << to_cstr(get<3>(t).deviceType)
 		     << "\n         graphics queue family:  " << get<1>(t)
-		     << "\n         presentation queue family: " << get<2>(t) << endl;
+		     << "\n         presentation queue family: " << get<2>(t) << '\n';
 	}
 	for(size_t i=0, c=incompatibleDevices.size(); i<c; i++) {
 		auto& [name, reason] = incompatibleDevices[i];
 		cout << "   incompatible: " << name
-		     << "\n      reason: " << reason << endl;
+		     << "\n      reason: " << reason << '\n';
 	}
+	cout << endl;
 
 	// choose the best device
 	auto bestDevice = compatibleDevices.begin();
@@ -213,7 +215,8 @@ void App::init()
 		}
 	}
 	cout << "Using device:\n"
-	        "   " << get<3>(*bestDevice).deviceName << endl;
+	        "   " << get<3>(*bestDevice).deviceName << '\n';
+	cout << endl;
 	vk::PhysicalDevice physicalDevice = get<0>(*bestDevice);
 	renderingQueueFamily = get<1>(*bestDevice);
 	presentationQueueFamily = get<2>(*bestDevice);
@@ -254,10 +257,13 @@ void App::init()
 	presentationQueue = vk::getDeviceQueue(presentationQueueFamily, 0);
 
 	// print surface formats
-	cout << "Surface formats:" << endl;
+	cout << "Surface formats (color space + swapchain format):" << endl;
 	vk::vector<vk::SurfaceFormatKHR> availableSurfaceFormats = vk::getPhysicalDeviceSurfaceFormatsKHR(surface);
+	stable_sort(availableSurfaceFormats.begin(), availableSurfaceFormats.end(),
+		[](const vk::SurfaceFormatKHR v1, const vk::SurfaceFormatKHR v2) { return v1.colorSpace<v2.colorSpace; });
 	for(vk::SurfaceFormatKHR sf : availableSurfaceFormats)
-		cout << "   " << vk::to_cstr(sf.format) << ", color space: " << vk::to_cstr(sf.colorSpace) << endl;
+		cout << "   " << vk::to_cstr(sf.colorSpace) << ", " << vk::to_cstr(sf.format) << '\n';
+	cout << endl;
 
 	// choose surface format
 	constexpr const array allowedSurfaceFormats{
@@ -283,8 +289,10 @@ void App::init()
 		surfaceFormat = availableSurfaceFormats[0];
 	surfaceFormatFound:;
 	}
-	cout << "Using format:\n"
-	     << "   " << to_cstr(surfaceFormat.format) << ", color space: " << to_cstr(surfaceFormat.colorSpace) << endl;
+	cout << "Using surface format:\n"
+	     << "   color space: " << to_cstr(surfaceFormat.colorSpace) <<
+	        ", swapchain format: " << to_cstr(surfaceFormat.format) << '\n';
+	cout << endl;
 
 	// render pass
 	renderPass =
