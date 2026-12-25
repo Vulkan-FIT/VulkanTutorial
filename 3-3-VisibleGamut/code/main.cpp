@@ -132,8 +132,8 @@ void App::init()
 				},
 			.enabledLayerCount = 0,
 			.ppEnabledLayerNames = nullptr,
-			.enabledExtensionCount = VulkanWindow::requiredExtensionCount(),
-			.ppEnabledExtensionNames = VulkanWindow::requiredExtensionNames(),
+			.enabledExtensionCount = VulkanWindow::requiredInstanceExtensionCount(),
+			.ppEnabledExtensionNames = VulkanWindow::requiredInstanceExtensionNames(),
 		}
 	);
 
@@ -213,12 +213,12 @@ void App::init()
 		cout << "   " << i+1 << ": " << get<3>(t).deviceName
 		     << "\n         type:  " << to_cstr(get<3>(t).deviceType)
 		     << "\n         graphics queue family:  " << get<1>(t)
-		     << "\n         presentation queue family: " << get<2>(t) << '\n';
+		     << "\n         presentation queue family:  " << get<2>(t) << '\n';
 	}
 	for(size_t i=0, c=incompatibleDevices.size(); i<c; i++) {
 		auto& [name, reason] = incompatibleDevices[i];
-		cout << "   incompatible: " << name
-		     << "\n      reason: " << reason << '\n';
+		cout << "   incompatible:  " << name
+		     << "\n      reason:  " << reason << '\n';
 	}
 	cout << endl;
 

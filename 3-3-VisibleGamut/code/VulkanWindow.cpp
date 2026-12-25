@@ -290,6 +290,7 @@ struct win32 {
 	// general win32 global variables
 	static inline void* hInstance = 0;  // void* is used instead of HINSTANCE type to avoid #include <windows.h>
 	static inline uint16_t windowClass = 0;  // uint16_t is used instead of ATOM type to avoid #include <windows.h>
+	static inline DPI_AWARENESS_CONTEXT (*SetThreadDpiAwarenessContext)(DPI_AWARENESS_CONTEXT) = nullptr;
 	static inline const vector<const char*> requiredInstanceExtensions =
 		{ "VK_KHR_surface", "VK_KHR_win32_surface" };
 
@@ -303,11 +304,8 @@ struct win32 {
 
 };
 
-// required instance extensions functions
-const std::vector<const char*>& VulkanWindow::requiredExtensions()  { return win32::requiredInstanceExtensions; }
-std::vector<const char*>& VulkanWindow::appendRequiredExtensions(std::vector<const char*>& v)  { v.insert(v.end(), win32::requiredInstanceExtensions.begin(), win32::requiredInstanceExtensions.end()); return v; }
-uint32_t VulkanWindow::requiredExtensionCount()  { return uint32_t(win32::requiredInstanceExtensions.size()); }
-const char* const* VulkanWindow::requiredExtensionNames()  { return win32::requiredInstanceExtensions.data(); }
+// required Vulkan instance extensions
+const std::vector<const char*>& VulkanWindow::requiredInstanceExtensions()  { return win32::requiredInstanceExtensions; }
 
 #elif defined(VULKAN_WINDOW_XLIB)
 
@@ -349,11 +347,8 @@ struct xlib {
 
 };
 
-// required instance extensions functions
-const std::vector<const char*>& VulkanWindow::requiredExtensions()  { return xlib::requiredInstanceExtensions; }
-std::vector<const char*>& VulkanWindow::appendRequiredExtensions(std::vector<const char*>& v)  { v.insert(v.end(), xlib::requiredInstanceExtensions.begin(), xlib::requiredInstanceExtensions.end()); return v; }
-uint32_t VulkanWindow::requiredExtensionCount()  { return uint32_t(xlib::requiredInstanceExtensions.size()); }
-const char* const* VulkanWindow::requiredExtensionNames()  { return xlib::requiredInstanceExtensions.data(); }
+// required Vulkan instance extensions
+const std::vector<const char*>& VulkanWindow::requiredInstanceExtensions()  { return xlib::requiredInstanceExtensions; }
 
 #elif defined(VULKAN_WINDOW_WAYLAND)
 
@@ -415,11 +410,8 @@ struct wayland {
 
 };
 
-// required instance extensions functions
-const std::vector<const char*>& VulkanWindow::requiredExtensions()  { return wayland::requiredInstanceExtensions; }
-std::vector<const char*>& VulkanWindow::appendRequiredExtensions(std::vector<const char*>& v)  { v.insert(v.end(), wayland::requiredInstanceExtensions.begin(), wayland::requiredInstanceExtensions.end()); return v; }
-uint32_t VulkanWindow::requiredExtensionCount()  { return uint32_t(wayland::requiredInstanceExtensions.size()); }
-const char* const* VulkanWindow::requiredExtensionNames()  { return wayland::requiredInstanceExtensions.data(); }
+// required Vulkan instance extensions
+const std::vector<const char*>& VulkanWindow::requiredInstanceExtensions()  { return wayland::requiredInstanceExtensions; }
 
 #elif defined(VULKAN_WINDOW_SDL3) || defined(VULKAN_WINDOW_SDL2)
 
@@ -925,6 +917,11 @@ void VulkanWindow::init()
 	if(win32::windowClass)
 		return;
 
+	// black brush for window background
+	// (used during resizing and before the first frame appears)
+	HBRUSH backgroundBrush = (HBRUSH)GetStockObject(BLACK_BRUSH);
+	assert(backgroundBrush && "GetStockObject(BLACK_BRUSH) failed.");
+
 	// register window class with the first window
 	win32::hInstance = GetModuleHandle(NULL);
 	win32::windowClass =
@@ -938,7 +935,7 @@ void VulkanWindow::init()
 				HINSTANCE(win32::hInstance),  // hInstance
 				LoadIcon(NULL, IDI_APPLICATION),  // hIcon
 				LoadCursor(NULL, IDC_ARROW),  // hCursor
-				(HBRUSH)(COLOR_WINDOW + 1),  // hbrBackground
+				backgroundBrush,      // hbrBackground
 				NULL,                 // lpszMenuName
 				L"VulkanWindow",      // lpszClassName
 				LoadIcon(NULL, IDI_APPLICATION)  // hIconSm
@@ -946,6 +943,13 @@ void VulkanWindow::init()
 		);
 	if(!win32::windowClass)
 		throw runtime_error("Cannot register window class.");
+
+	// get address of SetThreadDpiAwarenessContext()
+	// (it was introduced by Windows 10 version 1607)
+	HMODULE m = GetModuleHandleW(L"user32.dll");
+	if(!m)
+		throw runtime_error("Cannot get user32.dll module handle.");
+	win32::SetThreadDpiAwarenessContext = reinterpret_cast<DPI_AWARENESS_CONTEXT (*)(DPI_AWARENESS_CONTEXT)>(GetProcAddress(m, "SetThreadDpiAwarenessContext"));
 
 	// init keyboard stuff
 	// (WM_INPUTLANGCHANGE is sent after keyboard layout was changed;
@@ -1033,25 +1037,25 @@ void VulkanWindow::init()
 
 	// get command line arguments
 	ifstream f("/proc/self/cmdline", ios::binary);
-	altArgBuffer.clear();
+	qt::altArgBuffer.clear();
 	int c = f.get();
 	while(f) {
-		altArgBuffer.push_back(char(c));
+		qt::altArgBuffer.push_back(char(c));
 		c = f.get();
 	}
-	if(altArgBuffer.size()==0 || altArgBuffer.back()!='\0')
-		altArgBuffer.push_back('\0');
-	altArgv.clear();
-	altArgv.push_back(&altArgBuffer[0]);
-	for(int i=0,c=int(altArgBuffer.size())-1; i<c; i++)
-		if(altArgBuffer[i] == '\0')
-			altArgv.push_back(&altArgBuffer[i+1]);
-	altArgc = int(altArgv.size());
-	altArgv.push_back(nullptr);  // argv[argc] must be nullptr
+	if(qt::altArgBuffer.size()==0 || qt::altArgBuffer.back()!='\0')
+		qt::altArgBuffer.push_back('\0');
+	qt::altArgv.clear();
+	qt::altArgv.push_back(&qt::altArgBuffer[0]);
+	for(int i=0,c=int(qt::altArgBuffer.size())-1; i<c; i++)
+		if(qt::altArgBuffer[i] == '\0')
+			qt::altArgv.push_back(&qt::altArgBuffer[i+1]);
+	qt::altArgc = int(qt::altArgv.size());
+	qt::altArgv.push_back(nullptr);  // argv[argc] must be nullptr
 
 	// construct QGuiApplication
-	qGuiApplication = reinterpret_cast<QGuiApplication*>(&qGuiApplicationMemory);
-	new(qGuiApplication) QGuiApplication(altArgc, altArgv.data());
+	qt::qGuiApplication = reinterpret_cast<QGuiApplication*>(&qt::qGuiApplicationMemory);
+	new(qt::qGuiApplication) QGuiApplication(qt::altArgc, qt::altArgv.data());
 
 # endif
 
@@ -1948,6 +1952,13 @@ VkSurfaceKHR VulkanWindow::createInternal(VkInstance instance, uint32_t width, u
 	_win32.hiddenWindowFramePending = false;
 	_win32.titleBarLeftButtonDownMsgOnHold = false;
 
+	// thread DPI awareness context
+	// (this disables DPI scaling and makes the window to use native pixels)
+	DPI_AWARENESS_CONTEXT savedDpiAwarenessContext;
+	if(win32::SetThreadDpiAwarenessContext)
+		savedDpiAwarenessContext = win32::SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+
+	// prepare window creation
 	DWORD style = WS_OVERLAPPEDWINDOW;
 	DWORD exStyle = WS_EX_WINDOWEDGE;
 	RECT rect{ 0, 0, LONG(_surfaceWidth), LONG(_surfaceHeight) };
@@ -1994,6 +2005,10 @@ VkSurfaceKHR VulkanWindow::createInternal(VkInstance instance, uint32_t width, u
 		);
 	if(r != VK_SUCCESS)
 		throw runtime_error(string("VulkanWindow: vkCreateWin32SurfaceKHR() failed (return code: ") + to_string(r) + ").");
+
+	// restore original DPI awareness context
+	if(win32::SetThreadDpiAwarenessContext)
+		win32::SetThreadDpiAwarenessContext(savedDpiAwarenessContext);
 
 	return _surface;
 
@@ -3927,10 +3942,10 @@ void VulkanWindowPrivate::keyboardListenerModifiers(void* data, wl_keyboard* key
 #elif defined(VULKAN_WINDOW_SDL3)
 
 
-const vector<const char*>& VulkanWindow::requiredExtensions()
+const vector<const char*>& VulkanWindow::requiredInstanceExtensions()
 {
 	// SDL must be initialized to call this function
-	assert(sdl::initialized && "VulkanWindow::init() must be called before calling VulkanWindow::requiredExtensions().");
+	assert(sdl::initialized && "VulkanWindow::init() must be called before calling VulkanWindow::requiredInstanceExtensions().");
 
 	// get required instance extensions
 	Uint32 count;
@@ -3943,11 +3958,6 @@ const vector<const char*>& VulkanWindow::requiredExtensions()
 		sdl::requiredInstanceExtensions.emplace_back(p[i]);
 	return sdl::requiredInstanceExtensions;
 }
-
-
-vector<const char*>& VulkanWindow::appendRequiredExtensions(vector<const char*>& v)  { auto& l=requiredExtensions(); v.insert(v.end(), l.begin(), l.end()); return v; }
-uint32_t VulkanWindow::requiredExtensionCount()  { return uint32_t(requiredExtensions().size()); }
-const char* const* VulkanWindow::requiredExtensionNames()  { return requiredExtensions().data(); }
 
 
 bool VulkanWindow::visible() const
@@ -4153,12 +4163,16 @@ void VulkanWindow::mainLoop()
 		}
 
 		case SDL_EVENT_MOUSE_MOTION: {
+			if(event.motion.windowID == 0)
+				break;
 			VulkanWindow* w = getWindow(event.motion.windowID);
 			handleModifiers(w);
 			handleMouseMove(w, event.motion.x, event.motion.y);
 			break;
 		}
 		case SDL_EVENT_MOUSE_BUTTON_DOWN: {
+			if(event.button.windowID == 0)
+				break;
 			VulkanWindow* w = getWindow(event.button.windowID);
 			handleModifiers(w);
 			handleMouseMove(w, event.button.x, event.button.y);
@@ -4166,6 +4180,8 @@ void VulkanWindow::mainLoop()
 			break;
 		}
 		case SDL_EVENT_MOUSE_BUTTON_UP: {
+			if(event.button.windowID == 0)
+				break;
 			VulkanWindow* w = getWindow(event.button.windowID);
 			handleModifiers(w);
 			handleMouseMove(w, event.button.x, event.button.y);
@@ -4173,10 +4189,13 @@ void VulkanWindow::mainLoop()
 			break;
 		}
 
-		case SDL_EVENT_MOUSE_WHEEL:
-		{
-			VulkanWindow* w = getWindow(event.button.windowID);
+		case SDL_EVENT_MOUSE_WHEEL: {
 
+			// ignore button events without window
+			if(event.button.windowID == 0)
+				break;
+
+			VulkanWindow* w = getWindow(event.button.windowID);
 			if(w->_mouseWheelCallback)
 			{
 				handleModifiers(w);
@@ -4186,9 +4205,17 @@ void VulkanWindow::mainLoop()
 				w->_mouseWheelCallback(*w, event.wheel.x, event.wheel.y, w->_mouseState);
 			}
 			break;
+
 		}
 
 		case SDL_EVENT_KEY_DOWN: {
+
+			// ignore key events without window
+			// (this might happen on application start up, for example; it was seen on Linux)
+			if(event.key.windowID == 0)
+				break;
+
+			// process key
 			VulkanWindow* w = getWindow(event.key.windowID);
 			if(w->_keyCallback && event.key.repeat == 0)
 			{
@@ -4197,8 +4224,17 @@ void VulkanWindow::mainLoop()
 				w->_keyCallback(*w, KeyState::Pressed, scanCode, keyCode);
 			}
 			break;
+
 		}
+
 		case SDL_EVENT_KEY_UP: {
+
+			// ignore key events without window
+			// (this might happen on application start up, for example)
+			if(event.key.windowID == 0)
+				break;
+
+			// process key
 			VulkanWindow* w = getWindow(event.key.windowID);
 			if(w->_keyCallback && event.key.repeat == 0)
 			{
@@ -4207,6 +4243,7 @@ void VulkanWindow::mainLoop()
 				w->_keyCallback(*w, KeyState::Released, scanCode, keyCode);
 			}
 			break;
+
 		}
 
 		case SDL_EVENT_QUIT:  // SDL_EVENT_QUIT is generated on variety of reasons,
@@ -4256,10 +4293,10 @@ void VulkanWindow::scheduleFrame()
 #elif defined(VULKAN_WINDOW_SDL2)
 
 
-const vector<const char*>& VulkanWindow::requiredExtensions()
+const vector<const char*>& VulkanWindow::requiredInstanceExtensions()
 {
 	// SDL must be initialized to call this function
-	assert(sdl::initialized && "VulkanWindow::init() must be called before calling VulkanWindow::requiredExtensions().");
+	assert(sdl::initialized && "VulkanWindow::init() must be called before calling VulkanWindow::requiredInstanceExtensions().");
 
 	// cache the result in static local variable
 	// so extension list is constructed only once
@@ -4291,10 +4328,6 @@ const vector<const char*>& VulkanWindow::requiredExtensions()
 
 	return l;
 }
-
-vector<const char*>& VulkanWindow::appendRequiredExtensions(vector<const char*>& v)  { auto& l=requiredExtensions(); v.insert(v.end(), l.begin(), l.end()); return v; }
-uint32_t VulkanWindow::requiredExtensionCount()  { return uint32_t(requiredExtensions().size()); }
-const char* const* VulkanWindow::requiredExtensionNames()  { return requiredExtensions().data(); }
 
 
 bool VulkanWindow::visible() const
@@ -4488,6 +4521,8 @@ void VulkanWindow::mainLoop()
 			break;
 
 		case SDL_MOUSEMOTION: {
+			if(event.motion.windowID == 0)
+				break;
 			VulkanWindow* w = reinterpret_cast<VulkanWindow*>(
 				SDL_GetWindowData(SDL_GetWindowFromID(event.motion.windowID), sdl::windowPointerName));
 			handleModifiers(w);
@@ -4495,6 +4530,8 @@ void VulkanWindow::mainLoop()
 			break;
 		}
 		case SDL_MOUSEBUTTONDOWN: {
+			if(event.button.windowID == 0)
+				break;
 			VulkanWindow* w = reinterpret_cast<VulkanWindow*>(
 				SDL_GetWindowData(SDL_GetWindowFromID(event.button.windowID), sdl::windowPointerName));
 			handleModifiers(w);
@@ -4503,6 +4540,8 @@ void VulkanWindow::mainLoop()
 			break;
 		}
 		case SDL_MOUSEBUTTONUP: {
+			if(event.button.windowID == 0)
+				break;
 			VulkanWindow* w = reinterpret_cast<VulkanWindow*>(
 				SDL_GetWindowData(SDL_GetWindowFromID(event.button.windowID), sdl::windowPointerName));
 			handleModifiers(w);
@@ -4512,6 +4551,8 @@ void VulkanWindow::mainLoop()
 		}
 		case SDL_MOUSEWHEEL:
 		{
+			if(event.button.windowID == 0)
+				break;
 			VulkanWindow* w = reinterpret_cast<VulkanWindow*>(
 				SDL_GetWindowData(SDL_GetWindowFromID(event.button.windowID), sdl::windowPointerName));
 
@@ -4534,6 +4575,13 @@ void VulkanWindow::mainLoop()
 		}
 
 		case SDL_KEYDOWN: {
+
+			// ignore key events without window
+			// (this might happen on application start up, for example)
+			if(event.key.windowID == 0)
+				break;
+
+			// process key
 			VulkanWindow* w = reinterpret_cast<VulkanWindow*>(
 				SDL_GetWindowData(SDL_GetWindowFromID(event.key.windowID), sdl::windowPointerName));
 			if(w->_keyCallback && event.key.repeat == 0)
@@ -4543,8 +4591,16 @@ void VulkanWindow::mainLoop()
 				w->_keyCallback(*w, KeyState::Pressed, scanCode, keyCode);
 			}
 			break;
+
 		}
 		case SDL_KEYUP: {
+
+			// ignore key events without window
+			// (this might happen on application start up, for example)
+			if(event.key.windowID == 0)
+				break;
+
+			// process key
 			VulkanWindow* w = reinterpret_cast<VulkanWindow*>(
 				SDL_GetWindowData(SDL_GetWindowFromID(event.key.windowID), sdl::windowPointerName));
 			if(w->_keyCallback && event.key.repeat == 0)
@@ -4554,6 +4610,7 @@ void VulkanWindow::mainLoop()
 				w->_keyCallback(*w, KeyState::Released, scanCode, keyCode);
 			}
 			break;
+
 		}
 
 		case SDL_QUIT:  // SDL_QUIT is generated on variety of reasons, including SIGINT and SIGTERM, or pressing Command-Q on Mac OS X.
@@ -4603,7 +4660,7 @@ void VulkanWindow::scheduleFrame()
 #elif defined(VULKAN_WINDOW_GLFW)
 
 
-const vector<const char*>& VulkanWindow::requiredExtensions()
+const vector<const char*>& VulkanWindow::requiredInstanceExtensions()
 {
 	// cache the result in static local variable
 	// so extension list is constructed only once
@@ -4630,11 +4687,6 @@ const vector<const char*>& VulkanWindow::requiredExtensions()
 
 	return l;
 }
-
-
-vector<const char*>& VulkanWindow::appendRequiredExtensions(vector<const char*>& v)  { auto& l=requiredExtensions(); v.insert(v.end(), l.begin(), l.end()); return v; }
-uint32_t VulkanWindow::requiredExtensionCount()  { return uint32_t(requiredExtensions().size()); }
-const char* const* VulkanWindow::requiredExtensionNames()  { return requiredExtensions().data(); }
 
 
 bool VulkanWindow::visible() const
@@ -4754,7 +4806,7 @@ void VulkanWindow::scheduleFrame()
 #elif defined(VULKAN_WINDOW_QT)
 
 
-const vector<const char*>& VulkanWindow::requiredExtensions()
+const vector<const char*>& VulkanWindow::requiredInstanceExtensions()
 {
 	static vector<const char*> l =
 		[]() {
@@ -4766,17 +4818,13 @@ const vector<const char*>& VulkanWindow::requiredExtensions()
 			else if(platform == "xcb")
 				return vector<const char*>{ "VK_KHR_surface", "VK_KHR_xcb_surface" };
 			else if(platform == "")
-				throw runtime_error("VulkanWindow::requiredExtensions(): QGuiApplication not initialized or unknown Qt platform.");
+				throw runtime_error("VulkanWindow::requiredInstanceExtensions(): QGuiApplication not initialized or unknown Qt platform.");
 			else
-				throw runtime_error("VulkanWindow::requiredExtensions(): Unknown Qt platform \"" + platform.toStdString() + "\".");
+				throw runtime_error("VulkanWindow::requiredInstanceExtensions(): Unknown Qt platform \"" + platform.toStdString() + "\".");
 		}();
 
 	return l;
 }
-
-vector<const char*>& VulkanWindow::appendRequiredExtensions(vector<const char*>& v)  { auto& l=requiredExtensions(); v.insert(v.end(), l.begin(), l.end()); return v; }
-uint32_t VulkanWindow::requiredExtensionCount()  { return uint32_t(requiredExtensions().size()); }
-const char* const* VulkanWindow::requiredExtensionNames()  { return requiredExtensions().data(); }
 
 
 bool VulkanWindow::visible() const
@@ -4882,20 +4930,6 @@ bool QtRenderingWindow::event(QEvent* event)
 				if(vulkanWindow->_mouseButtonCallback)
 					vulkanWindow->_mouseButtonCallback(*vulkanWindow, mouseButton, buttonState, vulkanWindow->_mouseState);
 				return true;
-
-			};
-		auto convertQtKeyToUtf32 =
-			[](int qtKey) -> uint32_t
-			{
-				switch(qtKey) {
-				case Qt::Key_Escape: return 0x1b;
-				case Qt::Key_Tab: return '\t';
-				case Qt::Key_Backspace: return 0x08;
-				case Qt::Key_Return: return '\n';
-				case Qt::Key_Enter: return '\n';
-				case Qt::Key_Space: return ' ';
-				default: return 0;
-				}
 			};
 
 		// handle verious events
@@ -5825,6 +5859,25 @@ string VulkanWindow::toString(KeyCode keyCode)
 	s.reserve(4);  // this shall allocate at least 4 chars and one null byte, e.g. at least 5 bytes
 	s.assign(toCharArray(keyCode).data());
 	return s;
+}
+
+
+vector<const char*>& VulkanWindow::appendRequiredInstanceExtensions(vector<const char*>& v)
+{
+	auto& l = requiredInstanceExtensions();
+	v.reserve(v.size() + l.size());
+
+	// insert only extensions not alredy present in v
+	vector<const char*>::const_iterator it1,ite1,it2,ite2;
+	for(it1=v.begin(), ite1=v.end(); it1!=ite1; it1++) {
+		for(it2=l.begin(), ite2=l.end(); it2!=ite2; it2++)
+			if(strcmp(*it2, *it1) == 0)
+				goto found;
+		v.push_back(*it2);
+	found:;
+	}
+
+	return v;
 }
 
 

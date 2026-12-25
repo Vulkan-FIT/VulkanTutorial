@@ -269,8 +269,7 @@ public:
     iterator& operator-=(difference_type n) noexcept { _p -= n; return *this; }
     iterator operator+(difference_type n) const noexcept { return _p + n; }
     iterator operator-(difference_type n) const noexcept { return _p - n; }
-    friend iterator operator+(difference_type n, iterator it) noexcept { return _p + n; }
-    friend iterator operator-(difference_type n, iterator it) noexcept { return _p - n; }
+    friend iterator operator+(difference_type n, iterator it) noexcept { return it._p + n; }
     std::ptrdiff_t operator-(iterator rhs) const noexcept { return _p - rhs._p; }
     bool operator<(const iterator rhs) const noexcept { return _p < rhs._p; }
     bool operator>(const iterator rhs) const noexcept { return _p > rhs._p; }
