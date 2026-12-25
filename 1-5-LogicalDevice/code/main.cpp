@@ -6,7 +6,7 @@
 #else
 # include <dlfcn.h>
 #endif
-#include "vkg.h"
+#include "vkg.hpp"
 
 using namespace std;
 

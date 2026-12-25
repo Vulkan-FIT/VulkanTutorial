@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2024-2026 PCJohn (Jan Pečiva, peciva@fit.vut.cz)
+#
+# SPDX-License-Identifier: MIT-0
+
 set(APP_NAME 1-3-DeviceInfo)
 
 project(${APP_NAME})

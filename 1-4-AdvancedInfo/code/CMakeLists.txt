@@ -1,15 +1,19 @@
+# SPDX-FileCopyrightText: 2024-2026 PCJohn (Jan Pečiva, peciva@fit.vut.cz)
+#
+# SPDX-License-Identifier: MIT-0
+
 set(APP_NAME 1-4-AdvancedInfo)
 
 project(${APP_NAME})
 
 set(APP_SOURCES
-    main.cpp
-    vkg.cpp
-   )
+	main.cpp
+	vkg.cpp
+)
 
 set(APP_INCLUDES
-    vkg.h
-   )
+	vkg.h
+)
 
 # target
 add_executable(${APP_NAME} ${APP_SOURCES} ${APP_INCLUDES})
