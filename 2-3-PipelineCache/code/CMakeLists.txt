@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 PCJohn (Jan Pečiva, peciva@fit.vut.cz)
+#
+# SPDX-License-Identifier: MIT-0
+
 set(APP_NAME 2-3-PipelineCache)
 
 project(${APP_NAME})
