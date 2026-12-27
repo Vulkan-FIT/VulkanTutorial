@@ -524,8 +524,8 @@ int main(int argc, char* argv[])
 					cout << " done.\n   All pipelines were compiled in " << delta * 1e3 << "ms." << endl;
 				else
 					cout << " done.\n"
-					        "   All pipeines were successfully created. Some were retireved from cache\n"
-					        "   and others compiled in " << delta * 1e3 << "ms." << endl;
+					        "   All pipeines were successfully created. Some pipelines were retireved\n"
+					        "   from the cache and others were compiled in " << delta * 1e3 << "ms." << endl;
 
 				// move pipelines to their proper indices
 				// (unpack dense list)
