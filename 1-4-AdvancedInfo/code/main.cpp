@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2024-2026 PCJohn (Jan Pečiva, peciva@fit.vut.cz)
+//
+// SPDX-License-Identifier: MIT-0
+
 #include <iostream>
 #include <string.h>
 #include "vkg.h"
