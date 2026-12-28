@@ -21,6 +21,7 @@ set(PACKAGES
 	3-1-HelloWindow
 	3-2-HelloTriangle
 	3-3-VisibleGamut
+	4-1-SpinningTriangle
 )
 
 foreach(pkg ${PACKAGES})
